@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="uz-Cyrl"><head><meta charset="utf-8">
 <title>Қазо намозлар ҳисоби</title>
-<meta name="claude:search" content="Намозларни кунма-кун белгилаб бориш дастури (prayer tracker, qazo namoz). Бугунги олти намоз бир босишда белгиланади, ойлик жадвал, йиллик кўриниш ва қолган қазолар сони бор. Ҳар намоз куннинг ўз рангида кўрсатилган.">
+<meta name="claude:search" content="Намозларни кунма-кун белгилаб бориш дастури (prayer tracker, qazo namoz). Шаҳар танланса, бугунги намоз вақтлари чиқади. Бугунги олти намоз бир босишда белгиланади, ойлик жадвал, йиллик кўриниш ва қолган қазолар сони бор. Ҳар намоз куннинг ўз рангида кўрсатилган.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;700;800&display=swap">
@@ -33,6 +33,16 @@ h1{font-size:clamp(24px,6.5vw,34px);line-height:1.1;font-weight:800}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
 </style>
 <header><div><h1>Қазо намозлар ҳисоби</h1><p id="date" class="mut"></p></div><button class="btn" id="undo" disabled>Қайтариш</button></header>
+<style>
+#vaqt{margin-bottom:12px;padding:12px;border-radius:16px;background:var(--soft)}
+#vaqt .top{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#city{min-height:44px;font:inherit;font-weight:700;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;flex:0 1 190px}
+#nx{flex:1 1 150px;font-weight:500;line-height:1.3}
+#times{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;margin:10px -6px 0}
+#times div{text-align:center;font-size:13px;padding:6px 0;border-radius:10px}#times b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+#times .cur{background:var(--act);color:var(--onact)}#vaqt .mut{font-size:13px;margin-top:8px}
+</style>
+<div id="vaqt"><div class="top"><select id="city" aria-label="Шаҳар"><option value="">Шаҳарни танланг</option></select><p id="nx">Намоз вақтлари шу ерда чиқади.</p></div><div id="times"></div><p class="mut" id="vn" hidden>Вақтлар қуёш ҳолати бўйича ҳисобланади, масжидингиз тақвимидан бир неча дақиқа фарқ қилиши мумкин.</p></div>
 <div id="today"></div>
 <div class="row"><p class="mut" id="state" role="status">Юкланмоқда…</p><button class="btn main" id="all">Бугунги ҳаммаси</button></div>
 
@@ -88,6 +98,21 @@ const put=ops=>{ops=ops.filter(o=>get(o[0],o[1],o[2])!==o[3]);if(!ops.length)ret
 const apply=ops=>{for(const[k,d,i,v]of ops)pend[k+'/'+d+'/'+i]=v;keep();draw();flush()};
 const toggleDay=(k,d)=>{const v=N.every((_,i)=>get(k,d,i))?0:1;put(N.map((_,i)=>[k,d,i,v]))};
 
+// Намоз вақтлари: бомдод ва хуфтон 15°, аср ҳанафий; эҳтиёт дақиқалари islom.uz тақвимига мосланган (UTC+5)
+const CT={'Тошкент':[41.31,69.28],'Андижон':[40.78,72.34],'Ангрен':[41.02,70.14],'Бекобод':[40.22,69.27],'Бухоро':[39.77,64.43],'Гулистон':[40.49,68.78],'Денов':[38.27,67.9],'Жиззах':[40.12,67.84],'Зарафшон':[41.57,64.2],'Каттақўрғон':[39.9,66.26],'Қарши':[38.86,65.79],'Қўқон':[40.53,70.94],'Қўнғирот':[43.05,58.85],'Марғилон':[40.47,71.72],'Навоий':[40.1,65.38],'Наманган':[41,71.67],'Нукус':[42.46,59.6],'Самарқанд':[39.65,66.96],'Термиз':[37.22,67.28],'Урганч':[41.55,60.63],'Учқудуқ':[42.16,63.56],'Фарғона':[40.38,71.79],'Хива':[41.38,60.36],'Чирчиқ':[41.47,69.58],'Шаҳрисабз':[39.06,66.83]},
+VN=['Бомдод','Қуёш','Пешин','Аср','Шом','Хуфтон'],ADD=[-2,-5,5,0,4,0],G=Math.PI/180;
+const vaqt=(day,[la,lo])=>{const n=day-10957.5+7/24,g=(357.529+.98560028*n)*G,q=280.459+.98564736*n,L=(q+1.915*Math.sin(g)+.02*Math.sin(2*g))*G,e=23.439*G,dec=Math.asin(Math.sin(e)*Math.sin(L)),ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L))/G,
+ noon=1020-lo*4-(((q-ra)%360+540)%360-180)*4,h=a=>Math.acos((Math.sin(a*G)-Math.sin(la*G)*Math.sin(dec))/(Math.cos(la*G)*Math.cos(dec)))/G*4,as=Math.atan(1/(2+Math.tan(Math.abs(la*G-dec))))/G;
+ return[-h(-15),-h(-.833),0,h(as),h(-.833),h(-15)].map((x,i)=>Math.round(noon+x+ADD[i]))};
+const hm=x=>p2(Math.floor(x/60))+':'+p2(x%60);
+let cityS='',cityP='';try{const c=JSON.parse(localStorage.getItem(KEY+'-shahar')||'{}');cityS=c.s||'';cityP=c.p||''}catch(e){}
+const keepCity=()=>{try{localStorage.setItem(KEY+'-shahar',JSON.stringify({s:cityS,p:cityP}))}catch(e){}};
+$('city').insertAdjacentHTML('beforeend',Object.keys(CT).map(c=>`<option>${c}</option>`).join(''));
+const times=()=>{const c=cityP||cityS,ok=!!CT[c];$('city').value=ok?c:'';$('vn').hidden=!ok;$('times').hidden=!ok;if(!ok)return;
+ const u=Date.now()/6e4+300,day=Math.floor(u/1440),m=Math.floor(u-day*1440),t=vaqt(day,CT[c]);let i=t.findIndex(x=>x>m),left=i<0?vaqt(day+1,CT[c])[0]+1440-m:t[i]-m;const cur=i<0?5:i-1;if(i<0)i=0;
+ $('times').innerHTML=t.map((x,j)=>`<div class="${j===(cur<0?5:cur)?'cur':''}">${VN[j]}<b>${hm(x)}</b></div>`).join('');
+ const H=Math.floor(left/60);$('nx').textContent=`${i===1?'Қуёш чиқишигача':VN[i]+'гача'} ${H?H+' соат ':''}${left%60} дақиқа`};
+
 $('today').innerHTML=N.map((n,i)=>`<button data-i="${i}" style="--c:var(--c${i});--k:var(--c${i})"><span><b>${n}</b><small>${R[i]} ракат</small></span><i>✓</i></button>`).join('');
 $('rest').innerHTML=N.map((n,i)=>`<div style="--c:var(--c${i})">${n}<span><u></u></span><b></b></div>`).join('');
 $('debt').insertAdjacentHTML('beforeend',N.map((n,i)=>`<label>${n}<input id="q-${i}" type="number" inputmode="numeric" min="0" max="99999"></label>`).join('')+'<button class="btn main fill" id="save">Сақлаш</button>');
@@ -95,7 +120,7 @@ $('debt').insertAdjacentHTML('beforeend',N.map((n,i)=>`<label>${n}<input id="q-$
 const buildGrid=()=>{const k=mk(vy,vm);gridKey=k+now.toDateString();let h='<span></span>'+N.map((n,i)=>`<span style="--c:var(--c${i})" title="${n}">${n[0]}-${R[i]}</span>`).join('');
  for(let d=1;d<=days(vy,vm);d++){const f=fut(vy,vm,d)?' disabled':'',t=new Date(vy,vm,d);h+=`<button class="d${t.toDateString()===now.toDateString()?' now':''}" data-d="${d}"${f} aria-label="${d}-${M[vm].toLowerCase()}, ҳамма намоз">${d}<small>${W[t.getDay()]}</small></button>`+N.map((n,i)=>`<button class="c" style="--c:var(--c${i})" data-d="${d}" data-i="${i}"${f} aria-label="${d}-${M[vm].toLowerCase()}, ${n}">✓</button>`).join('')}
  $('grid').innerHTML=h};
-const draw=()=>{const k=mk(vy,vm),tk=mk(now.getFullYear(),now.getMonth()),td=now.getDate();
+const draw=()=>{times();const k=mk(vy,vm),tk=mk(now.getFullYear(),now.getMonth()),td=now.getDate();
  $('date').textContent=`${now.getFullYear()} йил ${td}-${M[now.getMonth()].toLowerCase()}`;
  for(const b of $('today').children){const v=!!get(tk,td,+b.dataset.i);b.classList.toggle('on',v);b.setAttribute('aria-pressed',v)}
  $('all').textContent=N.every((_,i)=>get(tk,td,i))?'Бугунгини бекор қилиш':'Бугунги ҳаммаси';
@@ -111,13 +136,14 @@ const draw=()=>{const k=mk(vy,vm),tk=mk(now.getFullYear(),now.getMonth()),td=now
  const yt=count(x=>x.startsWith(vy+'-'));$('yt').textContent=vy+' йил';$('ys').textContent=`${nf(sum(yt))} та намоз, ${nf(rak(yt))} ракат`;
  $('year').innerHTML=M.map((n,m)=>{const c=sum(count(x=>x===mk(vy,m)));return`<button data-m="${m}" class="${m===vm?'sel':''}" style="--p:${c/(days(vy,m)*6)*100}%">${n}<b>${c}</b></button>`}).join('');
  $('undo').disabled=!hist.length;
- const w=Object.keys(pend).length||debtP;
+ const w=Object.keys(pend).length||debtP||cityP;
  $('state').textContent=mode==='local'?'Шу қурилмада сақланди':mode==='load'?'Юкланмоқда…':mode==='slow'?'Белгилар ҳозирча шу қурилмада турибди':mode==='err'?'Сақлаб бўлмади, белгилар шу қурилмада турибди':w?'Сақланмоқда…':'Сақланди'};
 const flush=async()=>{if(!col||!fresh||busy)return;busy=true;try{
  for(;;){const q=Object.keys(pend)[0];if(q){const k=q.split('/')[0],mine=Object.keys(pend).filter(x=>x.startsWith(k+'/')).map(x=>[x,pend[x]]),d={...(srv[k]||{})};
    for(const[x,v]of mine){const[,a,i]=x.split('/');d[a]=v?(d[a]||0)|1<<i:(d[a]||0)&~(1<<i)}
    await col.doc(k).set({d});srv[k]=d;for(const[x,v]of mine)if(pend[x]===v)delete pend[x]}
   else if(debtP){const v=debtP;await col.doc('sozlama').set({debt:v});debtS=v;if(debtP===v)debtP=null}
+  else if(cityP){const v=cityP;await col.doc('shahar').set({nom:v});cityS=v;if(cityP===v)cityP='';keepCity()}
   else break;keep()}
  mode='ok'}catch(e){mode='err';if(e?.code==='invalid_argument'){mode='local';col=null}if(e?.code==='unavailable'||e?.code==='resource_exhausted')setTimeout(flush,5000+Math.random()*4000)}
  busy=false;draw()};
@@ -131,14 +157,15 @@ const connect=async()=>{if(tgOn){TG.ready();TG.expand();document.documentElement
  col=db.collection('data/users/'+id);clearTimeout(slow);listen()};
 const listen=()=>{clearTimeout(slow);slow=setTimeout(()=>{mode='slow';draw()},10000);
  col.onSnapshot(s=>{if(s.metadata.fromCache&&!s.docs.length)return;
-  const n={};let ds=null;for(const x of s.docs){const v=x.data();if(x.id==='sozlama')ds=Array.isArray(v.debt)?v.debt.map(Number):null;else if(/^\d{4}-\d\d$/.test(x.id))n[x.id]={...(v.d||{})}}
-  if(!s.metadata.fromCache){clearTimeout(slow);srv=n;debtS=ds;fresh=true;if(mode!=='err'&&mode!=='local')mode='ok';keep();flush()}else if(!fresh){srv=n;debtS=ds}draw()},
+  const n={};let ds=null,cs='';for(const x of s.docs){const v=x.data();if(x.id==='sozlama')ds=Array.isArray(v.debt)?v.debt.map(Number):null;else if(x.id==='shahar')cs=CT[v.nom]?v.nom:'';else if(/^\d{4}-\d\d$/.test(x.id))n[x.id]={...(v.d||{})}}
+  if(!s.metadata.fromCache){clearTimeout(slow);srv=n;debtS=ds;cityS=cs;keepCity();fresh=true;if(mode!=='err'&&mode!=='local')mode='ok';keep();flush()}else if(!fresh){srv=n;debtS=ds}draw()},
  ()=>{clearTimeout(slow);fresh=false;col=null;mode='err';draw()})};
 let slow=setTimeout(()=>{mode='slow';draw()},10000);
 
 $('today').onclick=e=>{const b=e.target.closest('button');if(!b)return;tick();const k=mk(now.getFullYear(),now.getMonth()),d=now.getDate(),i=+b.dataset.i;put([[k,d,i,1-get(k,d,i)]])};
 $('all').onclick=()=>{tick();toggleDay(mk(now.getFullYear(),now.getMonth()),now.getDate())};
 $('grid').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const k=mk(vy,vm),d=+b.dataset.d;if(b.dataset.i===undefined)toggleDay(k,d);else put([[k,d,+b.dataset.i,1-get(k,d,+b.dataset.i)]])};
+$('city').onchange=e=>{if(e.target.value){cityP=e.target.value;keepCity()}draw();flush()};
 $('undo').onclick=()=>{const o=hist.pop();if(o)apply(o)};
 const go=n=>{const t=new Date(vy,vm+n,1);vy=t.getFullYear();vm=t.getMonth();draw()};
 $('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
@@ -146,8 +173,8 @@ $('year').onclick=e=>{const b=e.target.closest('button');if(b){vm=+b.dataset.m;d
 $('q-all').oninput=e=>N.forEach((_,i)=>$('q-'+i).value=e.target.value);
 $('det').ontoggle=()=>{if(!$('det').open){N.forEach((_,i)=>$('q-'+i).value='');$('q-all').value=''}const b=debtP||debtS;if($('det').open&&b&&!$('q-0').value){const t=count(()=>true);N.forEach((_,i)=>$('q-'+i).value=Math.max(0,b[i]-t[i]))}};
 $('debt').onsubmit=e=>{e.preventDefault();if(N.every((_,i)=>!$('q-'+i).value)){$('msg').textContent='Камида битта намоз учун сон киритинг.';return}const t=count(()=>true);debtP=N.map((_,i)=>Math.max(0,Math.floor(+$('q-'+i).value||0))+t[i]);keep();N.forEach((_,i)=>$('q-'+i).value='');$('q-all').value='';$('det').open=false;draw();flush()};
-const tick=()=>{const n=new Date();if(n.toDateString()!==now.toDateString()){now=n;draw()}};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();flush()}});setInterval(tick,60000);addEventListener('online',flush);
+const tick=()=>{const n=new Date();if(n.toDateString()!==now.toDateString()){now=n;draw()}else times()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();flush()}});setInterval(tick,20000);addEventListener('online',flush);
 const start=s=>{if(s&&s.vy){vy=s.vy;vm=s.vm;if(s.open){$('det').open=true;s.q.forEach((v,i)=>$('q-'+i).value=v)}}draw()};
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({vy,vm,open:$('det').open,q:N.map((_,i)=>$('q-'+i).value)}));
 draw();if(hot?.ready)hot.ready(start);else start(hot?.data);
