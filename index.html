@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="uz-Cyrl"><head><meta charset="utf-8">
+<title>Қазо намозлар ҳисоби</title>
+<meta name="claude:search" content="Намозларни кунма-кун белгилаб бориш дастури (prayer tracker, qazo namoz). Бугунги олти намоз бир босишда белгиланади, ойлик жадвал, йиллик кўриниш ва қолган қазолар сони бор. Ҳар намоз куннинг ўз рангида кўрсатилган.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1226);--ink:light-dark(#171a35,#eef0ff);--mut:light-dark(#575c7c,#a9afd3);--line:light-dark(#d9dcec,#2c3157);--soft:light-dark(#f1f2fa,#191d3a);--act:light-dark(#2b3a8c,#8f9ff5);--onact:light-dark(#fff,#0f1226);
+--c0:light-dark(#6a4fa3,#8165c0);--c1:light-dark(#1673a8,#2380b8);--c2:light-dark(#a86200,#b56d0a);--c3:light-dark(#c2402f,#cc4c3a);--c4:light-dark(#2b3a8c,#5063cc);--c5:light-dark(#0f6f6c,#1a827e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Golos Text",system-ui,sans-serif;overflow-x:clip}
+main{max-width:720px;margin:auto;padding:0 16px 48px}
+h1,h2,p{margin:0}h2{font-size:22px;line-height:1.2}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;background:var(--soft);font-weight:500}.btn:disabled{opacity:.4;cursor:default}
+.main{background:var(--act);color:var(--onact)}
+section{margin-top:36px}.mut{color:var(--mut);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+
+<style>
+header{padding:20px 0 14px;display:flex;justify-content:space-between;align-items:end;gap:12px}
+h1{font-size:clamp(24px,6.5vw,34px);line-height:1.1;font-weight:800}
+#undo{flex:none}
+#today{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#today button{min-height:112px;border-radius:16px;padding:12px;text-align:left;color:#fff;background:var(--c);display:flex;flex-direction:column;justify-content:space-between}
+#today b{font-size:clamp(16px,4.6vw,21px);display:block;line-height:1.15}#today small{font-size:14px}
+#today i{align-self:end;width:32px;height:32px;border-radius:50%;border:2px solid #fff;display:grid;place-items:center;font-style:normal;font-weight:800;color:transparent}
+#today .on i{background:#fff;color:var(--k)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+</style>
+<header><div><h1>Қазо намозлар ҳисоби</h1><p id="date" class="mut"></p></div><button class="btn" id="undo" disabled>Қайтариш</button></header>
+<div id="today"></div>
+<div class="row"><p class="mut" id="state" role="status">Юкланмоқда…</p><button class="btn main" id="all">Бугунги ҳаммаси</button></div>
+
+<style>
+#rest div{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0}
+#rest span{height:12px;border-radius:6px;background:var(--soft);overflow:hidden}#rest span u{display:block;height:100%;background:var(--c)}
+#rest b{font-variant-numeric:tabular-nums}
+details{margin-top:12px;border-top:1px solid var(--line)}summary{min-height:44px;padding:10px 0;font-weight:500;cursor:pointer;color:var(--act)}
+#debt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}#debt label{font-size:14px}
+input{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px}
+.fill{grid-column:1/-1}
+</style>
+<section><h2 id="rh">Ўқилган намозлар</h2><p class="mut" id="rs"></p><div id="rest"></div>
+<details id="det"><summary>Қолган қазолар сонини киритиш</summary>
+<form id="debt"><label class="fill">Ҳаммасига бир хил сон (кун)<input id="q-all" type="number" inputmode="numeric" min="0" max="99999" placeholder="масалан, 365"></label></form>
+<p class="mut" id="msg" style="margin-top:8px">Ҳозир қолган сонни ёзинг. Кейинги ҳар бир белги уни биттага камайтиради.</p></details></section>
+
+<style>
+.nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.nav h2{text-align:center}.nav .btn{width:48px;padding:0;font-size:22px}
+#grid{display:grid;grid-template-columns:52px repeat(6,minmax(0,1fr));gap:4px}
+#grid>span{font-size:13px;text-align:center;font-weight:700;padding:6px 0;color:var(--c);overflow:hidden}
+#grid button{height:44px;border-radius:8px}
+#grid .d{font-weight:700;text-align:left;padding:0 0 0 4px;line-height:1.1}#grid .d small{display:block;font-weight:400;font-size:13px;color:var(--mut)}
+#grid .now{background:var(--act);color:var(--onact)}#grid .now small{color:inherit}
+#grid .c{background:var(--soft);color:transparent;font-weight:800;font-size:18px}#grid .c.on{background:var(--c);color:#fff}
+#grid :disabled{opacity:.35;cursor:default}
+</style>
+<section><div class="nav"><button class="btn" id="prev" aria-label="Олдинги ой">‹</button><div><h2 id="mt"></h2><p class="mut" id="ms" style="text-align:center"></p></div><button class="btn" id="next" aria-label="Кейинги ой">›</button></div>
+<div id="grid"></div><p class="mut" style="margin-top:10px">Кун рақамини боссангиз, шу куннинг олти намози бирдан белгиланади.</p></section>
+
+<style>
+#year{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+#year button{min-height:64px;border-radius:12px;padding:8px 10px;text-align:left;font-size:14px;background:linear-gradient(var(--act),var(--act)) left bottom/var(--p) 6px no-repeat,var(--soft)}
+#year b{display:block;font-size:16px}#year .sel{outline:2px solid var(--act)}
+</style>
+<section><h2 id="yt"></h2><p class="mut" id="ys"></p><div id="year"></div></section>
+</main>
+<script>
+{
+const N=['Бомдод','Пешин','Аср','Шом','Хуфтон','Витр'],R=[2,4,4,3,4,3],
+M=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'],W=['якш','душ','сеш','чор','пай','жум','шан'],
+$=i=>document.getElementById(i),p2=n=>String(n).padStart(2,'0'),mk=(y,m)=>y+'-'+p2(m+1),days=(y,m)=>new Date(y,m+1,0).getDate(),TG=window.Telegram?.WebApp,tgOn=!!(TG?.initData&&TG.isVersionAtLeast?.('6.9')),KEY='qazo-v1'+(tgOn?'-'+(TG.initDataUnsafe?.user?.id||''):''),nf=n=>String(n).replace(/\B(?=(\d{3})+$)/g,'\u00a0');
+let srv={},pend={},debtS=null,debtP=null,fresh=false,col=null,busy=false,hist=[],now=new Date(),vy=now.getFullYear(),vm=now.getMonth(),mode='load',gridKey='';
+try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');srv=s.srv||{};pend=s.pend||{};debtS=s.debtS||null;debtP=s.debtP||null}catch(e){}
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify({srv,pend,debtS,debtP}))}catch(e){}};
+const get=(k,d,i)=>{const q=pend[k+'/'+d+'/'+i];return q===undefined?((srv[k]?.[d]||0)>>i)&1:q};
+const fut=(y,m,d)=>new Date(y,m,d)>now;
+// жамланма: ҳар намоз бўйича белгилар сони
+const count=f=>{const t=[0,0,0,0,0,0];for(const k in srv)if(f(k))for(const d in srv[k])for(let i=0;i<6;i++)t[i]+=(srv[k][d]>>i)&1;
+ for(const q in pend){const[k,d,i]=q.split('/');if(f(k))t[i]+=pend[q]-(((srv[k]?.[d]||0)>>i)&1)}return t};
+const sum=t=>t.reduce((a,b)=>a+b,0),rak=t=>t.reduce((a,b,i)=>a+b*R[i],0);
+const put=ops=>{ops=ops.filter(o=>get(o[0],o[1],o[2])!==o[3]);if(!ops.length)return;hist.push(ops.map(o=>[o[0],o[1],o[2],1-o[3]]));if(hist.length>50)hist.shift();apply(ops)};
+const apply=ops=>{for(const[k,d,i,v]of ops)pend[k+'/'+d+'/'+i]=v;keep();draw();flush()};
+const toggleDay=(k,d)=>{const v=N.every((_,i)=>get(k,d,i))?0:1;put(N.map((_,i)=>[k,d,i,v]))};
+
+$('today').innerHTML=N.map((n,i)=>`<button data-i="${i}" style="--c:var(--c${i});--k:var(--c${i})"><span><b>${n}</b><small>${R[i]} ракат</small></span><i>✓</i></button>`).join('');
+$('rest').innerHTML=N.map((n,i)=>`<div style="--c:var(--c${i})">${n}<span><u></u></span><b></b></div>`).join('');
+$('debt').insertAdjacentHTML('beforeend',N.map((n,i)=>`<label>${n}<input id="q-${i}" type="number" inputmode="numeric" min="0" max="99999"></label>`).join('')+'<button class="btn main fill" id="save">Сақлаш</button>');
+
+const buildGrid=()=>{const k=mk(vy,vm);gridKey=k+now.toDateString();let h='<span></span>'+N.map((n,i)=>`<span style="--c:var(--c${i})" title="${n}">${n[0]}-${R[i]}</span>`).join('');
+ for(let d=1;d<=days(vy,vm);d++){const f=fut(vy,vm,d)?' disabled':'',t=new Date(vy,vm,d);h+=`<button class="d${t.toDateString()===now.toDateString()?' now':''}" data-d="${d}"${f} aria-label="${d}-${M[vm].toLowerCase()}, ҳамма намоз">${d}<small>${W[t.getDay()]}</small></button>`+N.map((n,i)=>`<button class="c" style="--c:var(--c${i})" data-d="${d}" data-i="${i}"${f} aria-label="${d}-${M[vm].toLowerCase()}, ${n}">✓</button>`).join('')}
+ $('grid').innerHTML=h};
+const draw=()=>{const k=mk(vy,vm),tk=mk(now.getFullYear(),now.getMonth()),td=now.getDate();
+ $('date').textContent=`${now.getFullYear()} йил ${td}-${M[now.getMonth()].toLowerCase()}`;
+ for(const b of $('today').children){const v=!!get(tk,td,+b.dataset.i);b.classList.toggle('on',v);b.setAttribute('aria-pressed',v)}
+ $('all').textContent=N.every((_,i)=>get(tk,td,i))?'Бугунгини бекор қилиш':'Бугунги ҳаммаси';
+ if(gridKey!==k+now.toDateString())buildGrid();
+ for(const b of $('grid').querySelectorAll('.c')){const v=!!get(k,b.dataset.d,+b.dataset.i);b.classList.toggle('on',v);b.setAttribute('aria-pressed',v)}
+ const mt=count(x=>x===k);$('mt').textContent=`${M[vm]} ${vy}`;$('ms').textContent=`${sum(mt)} та намоз, ${rak(mt)} ракат`;
+ const t=count(()=>true),debt=debtP||debtS,left=debt&&debt.map((x,i)=>Math.max(0,x-t[i])),mx=Math.max(1,...t);
+ $('rh').textContent=debt?`Қолган қазолар: ${nf(sum(left))} та`:`Ўқилган намозлар: ${nf(sum(t))} та`;
+ let s='Қолган қазолар сонини киритсангиз, дастур уни ўзи камайтириб боради.';
+ if(debt){const m=Math.max(...left);s=`Белгиланган: ${nf(sum(t))} та. `;if(m){const e=new Date(now);e.setDate(e.getDate()+m);s+=`Ҳар куни ҳар намоздан биттадан қазо ўқилса, тахминан ${e.getFullYear()} йил ${M[e.getMonth()].toLowerCase()} ойида тугайди.`}else s+='Киритилган қазолар тугади.'}
+ $('rs').textContent=s;
+ [...$('rest').children].forEach((r,i)=>{r.querySelector('u').style.width=(debt?(debt[i]?Math.min(100,t[i]/debt[i]*100):100):t[i]/mx*100)+'%';r.querySelector('b').textContent=debt?nf(left[i])+' қолди':nf(t[i])+' та'});
+ const yt=count(x=>x.startsWith(vy+'-'));$('yt').textContent=vy+' йил';$('ys').textContent=`${nf(sum(yt))} та намоз, ${nf(rak(yt))} ракат`;
+ $('year').innerHTML=M.map((n,m)=>{const c=sum(count(x=>x===mk(vy,m)));return`<button data-m="${m}" class="${m===vm?'sel':''}" style="--p:${c/(days(vy,m)*6)*100}%">${n}<b>${c}</b></button>`}).join('');
+ $('undo').disabled=!hist.length;
+ const w=Object.keys(pend).length||debtP;
+ $('state').textContent=mode==='local'?'Шу қурилмада сақланди':mode==='load'?'Юкланмоқда…':mode==='slow'?'Белгилар ҳозирча шу қурилмада турибди':mode==='err'?'Сақлаб бўлмади, белгилар шу қурилмада турибди':w?'Сақланмоқда…':'Сақланди'};
+const flush=async()=>{if(!col||!fresh||busy)return;busy=true;try{
+ for(;;){const q=Object.keys(pend)[0];if(q){const k=q.split('/')[0],mine=Object.keys(pend).filter(x=>x.startsWith(k+'/')).map(x=>[x,pend[x]]),d={...(srv[k]||{})};
+   for(const[x,v]of mine){const[,a,i]=x.split('/');d[a]=v?(d[a]||0)|1<<i:(d[a]||0)&~(1<<i)}
+   await col.doc(k).set({d});srv[k]=d;for(const[x,v]of mine)if(pend[x]===v)delete pend[x]}
+  else if(debtP){const v=debtP;await col.doc('sozlama').set({debt:v});debtS=v;if(debtP===v)debtP=null}
+  else break;keep()}
+ mode='ok'}catch(e){mode='err';if(e?.code==='invalid_argument'){mode='local';col=null}if(e?.code==='unavailable'||e?.code==='resource_exhausted')setTimeout(flush,5000+Math.random()*4000)}
+ busy=false;draw()};
+// Telegram ичида: белгилар фойдаланувчининг ўз Telegram булутида туради
+const cloud=()=>{const C=TG.CloudStorage,call=(f,...a)=>new Promise((ok,no)=>C[f](...a,(e,v)=>e?no({code:'unavailable',message:String(e)}):ok(v)));
+ return{doc:k=>({set:v=>call('setItem',k,JSON.stringify(v))}),onSnapshot:async(f,er)=>{for(let n=0;;n++)try{const ks=await call('getKeys'),o=ks.length?await call('getItems',ks):{};
+  return f({metadata:{fromCache:false},docs:ks.filter(k=>o[k]).map(id=>({id,data:()=>JSON.parse(o[id])}))})}catch(e){if(n>3)return er(e);await new Promise(r=>setTimeout(r,2000))}}}};
+const connect=async()=>{if(tgOn){TG.ready();TG.expand();document.documentElement.dataset.theme=TG.colorScheme==='dark'?'dark':'light';col=cloud();return listen()}
+ let id=null,db=null;try{if(window.claude?.use){db=await claude.use('db');const u=await claude.use('user');id=u&&await u.id()}}catch(e){}
+ clearTimeout(slow);if(!db||!id){mode='local';draw();return}
+ col=db.collection('data/users/'+id);clearTimeout(slow);listen()};
+const listen=()=>{clearTimeout(slow);slow=setTimeout(()=>{mode='slow';draw()},10000);
+ col.onSnapshot(s=>{if(s.metadata.fromCache&&!s.docs.length)return;
+  const n={};let ds=null;for(const x of s.docs){const v=x.data();if(x.id==='sozlama')ds=Array.isArray(v.debt)?v.debt.map(Number):null;else if(/^\d{4}-\d\d$/.test(x.id))n[x.id]={...(v.d||{})}}
+  if(!s.metadata.fromCache){clearTimeout(slow);srv=n;debtS=ds;fresh=true;if(mode!=='err'&&mode!=='local')mode='ok';keep();flush()}else if(!fresh){srv=n;debtS=ds}draw()},
+ ()=>{clearTimeout(slow);fresh=false;col=null;mode='err';draw()})};
+let slow=setTimeout(()=>{mode='slow';draw()},10000);
+
+$('today').onclick=e=>{const b=e.target.closest('button');if(!b)return;tick();const k=mk(now.getFullYear(),now.getMonth()),d=now.getDate(),i=+b.dataset.i;put([[k,d,i,1-get(k,d,i)]])};
+$('all').onclick=()=>{tick();toggleDay(mk(now.getFullYear(),now.getMonth()),now.getDate())};
+$('grid').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const k=mk(vy,vm),d=+b.dataset.d;if(b.dataset.i===undefined)toggleDay(k,d);else put([[k,d,+b.dataset.i,1-get(k,d,+b.dataset.i)]])};
+$('undo').onclick=()=>{const o=hist.pop();if(o)apply(o)};
+const go=n=>{const t=new Date(vy,vm+n,1);vy=t.getFullYear();vm=t.getMonth();draw()};
+$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
+$('year').onclick=e=>{const b=e.target.closest('button');if(b){vm=+b.dataset.m;draw();$('mt').scrollIntoView({block:'center'})}};
+$('q-all').oninput=e=>N.forEach((_,i)=>$('q-'+i).value=e.target.value);
+$('det').ontoggle=()=>{if(!$('det').open){N.forEach((_,i)=>$('q-'+i).value='');$('q-all').value=''}const b=debtP||debtS;if($('det').open&&b&&!$('q-0').value){const t=count(()=>true);N.forEach((_,i)=>$('q-'+i).value=Math.max(0,b[i]-t[i]))}};
+$('debt').onsubmit=e=>{e.preventDefault();if(N.every((_,i)=>!$('q-'+i).value)){$('msg').textContent='Камида битта намоз учун сон киритинг.';return}const t=count(()=>true);debtP=N.map((_,i)=>Math.max(0,Math.floor(+$('q-'+i).value||0))+t[i]);keep();N.forEach((_,i)=>$('q-'+i).value='');$('q-all').value='';$('det').open=false;draw();flush()};
+const tick=()=>{const n=new Date();if(n.toDateString()!==now.toDateString()){now=n;draw()}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();flush()}});setInterval(tick,60000);addEventListener('online',flush);
+const start=s=>{if(s&&s.vy){vy=s.vy;vm=s.vm;if(s.open){$('det').open=true;s.q.forEach((v,i)=>$('q-'+i).value=v)}}draw()};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({vy,vm,open:$('det').open,q:N.map((_,i)=>$('q-'+i).value)}));
+draw();if(hot?.ready)hot.ready(start);else start(hot?.data);
+connect();
+}
+</script></body></html>
